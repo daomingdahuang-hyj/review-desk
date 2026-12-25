@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>设计走查 · Review Desk</title><link rel="stylesheet" href="style.css"><script defer src="app.js"></script></head>
+<body><header><div><svg width="32" height="32" viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="7" fill="#165DFF"/><path d="M6 22L15 6L25 22H20L15 14L10 22Z" fill="white"/><path d="M12 23L19 17L22 20L17 24Z" fill="#8CDAFF"/></svg><b>设计走查</b><span class="mono">工作台</span><button hidden id="lock">锁定</button></div></header>
+<main id="gate"><form id="login"><div class="eyebrow">REVIEW DESK</div><h1>查看走查报告</h1><p>输入团队密码，解锁项目目录、报告和团队评价。</p><label>团队密码<input type="password" id="secret" required autocomplete="current-password" placeholder="请输入团队密码"></label><button class="main">解锁工作区　→</button><p role="alert" id="error"></p></form></main>
+<main hidden id="home"><aside><h3>工作空间</h3><button id="all"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>全部项目</button><button id="recent"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 3"/></svg>最近查看</button><hr><button id="how"><svg viewBox="0 0 24 24"><path d="M3 4h7l2 2 2-2h7v16h-7l-2 1-2-1H3zM12 6v15"/></svg>使用说明</button></aside>
+<div id="workspace"><div class="crumb">工作空间　/　<b id="where">全部项目</b></div>
+<section class="box"><h1>走查报告 <small id="count"></small></h1>
+<form id="search"><label>关键词<input type="search" id="term" placeholder="项目名称、执行人或问题"></label><label>开始日期<input type="date" id="from"></label><label>结束日期<input type="date" id="to"></label><button type="reset">重置</button></form></section>
+<section id="cards"></section><p id="notice" role="status"></p><p class="hint">报告仅在当前页面解密。下载的 HTML 为明文，请仅在授权范围内保存和分享。</p></div></main><dialog id="guide"><div class="row"><h2>使用说明</h2><button onclick="this.closest('dialog').close()">关闭</button></div><h3>查看和下载</h3><p>按项目名称、执行人、问题或日期范围筛选。下载的报告可离线打开，不含个人评价和团队批注。</p><h3>如何参与评审</h3><p>打开报告，点右上角「团队评价」，选择问题并填写意见。登录 GitHub 确认创建 Issue 后，回到评价面板点刷新。</p><p>报告内「走查评价」仅保存在本浏览器，不自动共享。请勿在公开的 GitHub 页面填写明文评价。</p></dialog>
+<section id="reader" hidden><nav><button id="back">← 项目列表</button><b id="title"></b><button id="download">下载报告</button><button class="main" id="team">团队评价</button></nav>
+<iframe id="report" title="走查报告" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads"></iframe></section>
+<dialog id="panel"><div class="row"><h2>团队评价</h2><button id="close">关闭 ×</button></div><p class="hint">报告内的个人评价只在本机保存。选择问题后在这里提交，团队可以用同一密码查看。</p>
+<label>问题<select id="topic"></select></label><div class="row"><button id="jump">查看问题 ↗</button><button id="refresh">刷新评价</button></div>
+<div id="status" role="status"></div><div id="feed"></div>
+<form id="compose"><label>评价<select id="vote"><option>通过</option><option>不通过</option><option>仅批注</option></select></label><label>批注<textarea id="comment" rows="3" maxlength="1600" placeholder="对这条走查判断有什么意见？"></textarea></label>
+<label>团队备注<textarea id="note" rows="2" maxlength="800" placeholder="团队可见，请勿填写敏感信息"></textarea></label>
+<p class="hint">提交时会打开 GitHub。登录后确认创建 Issue，返回这里刷新。账号和提交时间公开，问题编号与评价内容已加密。请勿在 GitHub 补充明文。</p>
+<button class="main">加密并前往 GitHub 提交 ↗</button></form><div id="fallback" hidden><p>密文较长，请复制下方全部密文，粘贴到 GitHub 的 Issue 正文后创建。</p><textarea readonly id="cipher"></textarea><a id="post" target="_blank" rel="noopener noreferrer">打开 GitHub 提交页 ↗</a></div></dialog>
+</body></html>
