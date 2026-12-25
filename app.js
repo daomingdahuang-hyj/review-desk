@@ -32,6 +32,7 @@ $('search').oninput=render;$('search').onreset=()=>requestAnimationFrame(render)
 function download(c,html){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));a.download=c.name+'-'+c.date+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 $('download').onclick=()=>download(current,reportHTML);
 function view(c,doc){
+ tbReady=false;checkedTB.clear();levelsTB.clear();$('tbSearch').value=$('tbKind').value='';$('tbMode').selectedIndex=0;manage.disabled=true;
  recent.add(c.id);current=c;reportHTML=doc;$('title').textContent=c.name;$('home').hidden=document.querySelector('header').hidden=true;$('reader').hidden=false;
  $('topic').replaceChildren(...c.items.map(([id,title])=>new Option(id+' · '+title,id)));$('compose').reset();$('fallback').hidden=true;
  doc=doc.replace('<body ','<body class="embedded" ');
@@ -48,7 +49,7 @@ function view(c,doc){
   const observer=new MutationObserver(syncBar);
   for(const el of [toggle,summary])observer.observe(el,{childList:true,subtree:true,attributes:true,characterData:true});
   syncBar();
-  attachTeam(root);
+  attachTeam(root);manage.disabled=false;
  };
  frame.srcdoc=doc.replaceAll('<a href="https://','<a rel="noopener noreferrer" target="_blank" href="https://').replace('location.hash=a.hash','location.hash=a.hash').replace("if(location.hash!==a.hash)location.hash=a.hash","").replace("location.hash=id;document.getElementById(id)","document.getElementById(id)");window.scrollTo(0,0);
 }
@@ -67,7 +68,7 @@ function draw(){
  for(const x of rows){const card=txt('article','');card.append(txt('b',x.actor+' · '+x.vote),txt('div',new Date(x.date).toLocaleString(),'hint'));if(x.comment)card.append(txt('div','批注　'+x.comment));if(x.note)card.append(txt('div','备注　'+x.note));$('feed').append(card)}
 }
 async function loadTeam(){
- if(!current)return;lastSync=Date.now();const serial=++generation,card=current,entries=[];$('status').textContent='正在读取 GitHub 评价…';$('feed').replaceChildren();
+ if(!current)return;lastSync=Date.now();tbWait=true;tbReady=false;drawTB();const serial=++generation,card=current,entries=[];$('status').textContent='正在读取 GitHub 评价…';$('feed').replaceChildren();
  try{for(let page=1;;page++){
  const r=await fetch('https://api.github.com/repos/'+repo+'/issues?state=all&per_page=100&page='+page,{cache:'no-store',credentials:'omit'});if(!r.ok)throw Error();
  const rows=await r.json();if(serial!==generation)return;
@@ -78,8 +79,8 @@ async function loadTeam(){
  }
  if(rows.length<100)break
  }
- if(serial===generation){teamRows=entries.sort((a,b)=>b.seq-a.seq);draw()}
- }catch{if(serial===generation)$('status').textContent='无法读取团队评价。请检查 GitHub 网络或稍后刷新。'}
+ if(serial===generation){tbWait=false;tbReady=true;teamRows=entries.sort((a,b)=>b.seq-a.seq);draw();drawTB()}
+ }catch{if(serial===generation){tbWait=false;drawTB()}if(serial===generation)$('status').textContent='无法读取团队评价。请检查 GitHub 网络或稍后刷新。'}
 }
 $('refresh').onclick=loadTeam;$('topic').onchange=()=>{resetDraft();draw()};
 $('compose').oninput=()=>{$('fallback').hidden=true};
@@ -149,3 +150,80 @@ function syncVisible(){
 document.addEventListener('visibilitychange',syncVisible);
 window.addEventListener('focus',syncVisible);
 setInterval(()=>{if(Date.now()-lastSync>115000)syncVisible()},120000);
+
+// TB export. The submitter and the template header are decrypted only after unlock.
+const tbConfig='OR+1SGhHHoXUpCcKy3XDKaj1sW8ckb5/75ah7p+tC+LUKJf57gzJT2RpgsvsHu3J9AhGFxOs4f/953Zq8dO3hNDyKH0/g2ov4M5SoTBKy1WAx1A6LXDAZvK0aFA3/SF5/vcWONfWqRxJ8BagtU4Q7hX4OCVhT9Rda9heNCXKPcy5GD5u8rnSrLDoja6l4jdXSvk/buJnRkwFeHZLjNIO73jzm6Vb5qSKCLj8sW8KgR2Qrlp+0IlxO8bnFfxe54CuEfSPVRaYLpVFoNxUz81cZyIIlQQE6MCIZ6l3s+67kYtkE7UFkMgsUgvNO3eNsmyIeslqw2UGE0BxBnnOAc1PvVlioCtw4zGjjGRQl5rznEZ5iCbVjWCg';
+let tbMeta,tbReady=false,tbWait=false;
+const manage=txt('button','问题管理');
+$('download').before(manage);
+const tb=txt('dialog','');tb.id='tb';
+tb.innerHTML=`<div class="row"><h2>问题管理</h2><button id="tbExit" style="margin-left:auto">关闭 ×</button></div>
+<p id="tbInfo"></p><p class="hint">个人或团队评价通过且无人反对的问题可下载。团队每个账号取最新一票。有分歧的条目单独列出。</p>
+<div class="tbTools"><input id="tbSearch" placeholder="搜索编号、标题" type="search" aria-label="搜索问题"><select id="tbKind" aria-label="维度"><option value="">全部维度</option><option>功能</option><option>交互</option><option>UI</option></select><select id="tbMode" aria-label="评价范围"><option>已通过</option><option>有分歧</option><option>未通过或未评价</option></select><button id="tbRefresh">刷新评价</button></div>
+<p role="status" id="tbMsg"></p><div class="tbTable"><table><thead><tr><th><input aria-label="全选筛选结果" id="tbAll" type="checkbox"></th><th>问题</th><th>维度</th><th>评价来源</th><th>严重程度</th><th>操作</th></tr></thead><tbody id="tbList"></tbody></table></div>
+<div class="tbTools"><span id="tbTotal"></span><button class="main" id="tbSave">下载选中 CSV</button></div>`;
+document.body.append(tb);
+const tbStyle=txt('style',`
+#tb{width:min(1040px,96vw);max-width:96vw;max-height:92dvh;padding:22px;overflow:auto;color:#1d2129}
+#tb h2{margin:0}#tb p{margin:10px 0}#tb input,#tb select{margin:0;width:auto;max-width:100%}#tb input[type=checkbox]{width:16px;height:16px;accent-color:#165dff;cursor:pointer}
+.tbTools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0}.tbTools input{flex:1}#tbSave{margin-left:auto}#tb button:disabled{cursor:not-allowed;opacity:.48}
+.tbTable{overflow:auto;max-height:49vh}#tb table{width:100%;min-width:720px;border-collapse:collapse;text-align:left;font-size:14px}
+#tb th{background:#f2f3f5;position:sticky;top:0;font-weight:500;white-space:nowrap}#tb td,#tb th{padding:10px;border-bottom:1px solid #f2f3f5}#tb td:nth-child(2){width:38%}#tb td:nth-child(4){overflow-wrap:anywhere;max-width:210px;color:#4e5969;font-size:13px;white-space:pre-line}
+#tb tr:hover{background:#f7faff}#tb td button{background:transparent;color:#165dff;padding:4px;white-space:nowrap}#tb td select{font-size:13px;padding:4px}#tb td details summary{cursor:pointer}#tb td p{font-size:13px;white-space:pre-line}#tbMsg{color:#687487;font-size:13px}
+@media(max-width:880px){#reader nav{gap:4px;padding:0 6px}#reader nav button{font-size:12px;padding:5px}#reader #title{display:none}}
+@media(max-width:600px){#reader nav{display:grid;grid-template-columns:repeat(3,1fr);height:84px}#reader nav button{width:100%;margin:0!important}#report{height:calc(100dvh - 84px)}#tb{padding:14px}}
+`);document.head.append(tbStyle);
+const checkedTB=new Set(),levelsTB=new Map();
+function tbRows(){
+ const doc=frame.contentDocument;
+ return current.items.flatMap(([id,title])=>{
+  const n=doc?.getElementById(id);
+  if(!n?.matches('article[data-kind]'))return [];
+  const vals=Array.from(n.querySelectorAll('dl dd'),d=>d.textContent.trim());
+  const personal=n.querySelector('.rv [aria-pressed="true"][data-v]')?.dataset.v;
+  const people=new Map();
+  for(const r of teamRows)if(r.topic===id&&r.vote!=='仅批注'&&!people.has(r.uid))people.set(r.uid,r);
+  const votes=[...people.values()].map(x=>x.vote),sources=[...people.values()].map(x=>'@'+x.actor+' · '+x.vote);
+  if(['通过','不通过'].includes(personal)){votes.push(personal);sources.unshift('本机 · '+personal)}
+  const mode=votes.includes('通过')?(votes.includes('不通过')?'有分歧':'已通过'):'未通过或未评价';
+  const kind=n.dataset.kind,low=!!n.closest('#low'),module=current.name.replace(/^P\d+\s*/i,'');
+  const desc=['前置条件：进入'+module+'（测试环境）','操作步骤：'+vals[0],'实际结果：'+vals[1],'期望结果：'+vals[2],'走查编号：'+id+' · '+kind].join('\n');
+  return [{id,title,kind,module,desc,mode,sources:sources.join('\n')||'未评价',level:levelsTB.get(id)||(low?'轻微':'一般'),ok:mode==='已通过'&&vals.length>=3&&tbReady}]
+ })
+}
+function tbFilter(rows){const q=$('tbSearch').value.trim().toLowerCase();return rows.filter(r=>r.mode===$('tbMode').value&&(!$('tbKind').value||r.kind===$('tbKind').value)&&(r.id+r.title).toLowerCase().includes(q))}
+function drawTB(){
+ if(!tb.open||!current)return;
+ const rows=tbRows(),shown=tbFilter(rows),list=$('tbList');list.replaceChildren();
+ const eligible=shown.filter(r=>r.ok);
+ for(const id of checkedTB)if(!rows.some(r=>r.id===id&&r.mode==='已通过'))checkedTB.delete(id);
+ $('tbMsg').textContent=(tbWait?'正在同步团队评价…':!tbReady?'团队评价未加载，暂不可下载，请刷新。':'已通过 '+rows.filter(r=>r.ok).length+' 条 · 有分歧 '+rows.filter(r=>r.mode==='有分歧').length+' 条')+'　当前筛选 '+shown.length+' 条';
+ if(!shown.length){const tr=txt('tr',''),td=txt('td',$('tbMode').value==='已通过'?'暂无匹配项。在报告中评价「通过」后即可在这里查看。':'暂无匹配问题');td.colSpan=6;tr.append(td);list.append(tr)}
+ for(const r of shown){
+  const tr=txt('tr',''),cell=x=>{const td=txt('td','');td.append(x);tr.append(td)};
+  const box=txt('input','');box.type='checkbox';box.checked=checkedTB.has(r.id);box.disabled=!r.ok;box.setAttribute('aria-label',r.id);box.onchange=()=>{box.checked?checkedTB.add(r.id):checkedTB.delete(r.id);totals()};cell(box);
+  const detail=txt('details','');detail.append(txt('summary',r.id+'　'+r.title),txt('p',r.desc));cell(detail);cell(r.kind);cell(r.sources);
+  const level=txt('select','');level.setAttribute('aria-label',r.id+' 严重程度');for(const s of ['轻微','一般','严重','致命'])level.add(new Option(s,s));level.value=r.level;level.onchange=()=>levelsTB.set(r.id,level.value);cell(level);
+  const dl=txt('button','下载');dl.disabled=!r.ok;dl.onclick=()=>exportTB(new Set([r.id]));cell(dl);list.append(tr)
+ }
+ function totals(){
+  const n=eligible.filter(r=>checkedTB.has(r.id)).length;
+  $('tbAll').checked=n>0&&n===eligible.length;$('tbAll').indeterminate=n>0&&n<eligible.length;$('tbAll').disabled=!eligible.length;
+  $('tbTotal').textContent='已选 '+checkedTB.size+' 条（含其他筛选项）';$('tbSave').disabled=!checkedTB.size||!tbReady
+ }
+ $('tbAll').onchange=()=>{for(const r of eligible)$('tbAll').checked?checkedTB.add(r.id):checkedTB.delete(r.id);drawTB()};totals()
+}
+function exportTB(ids){
+ const rows=tbRows().filter(r=>ids.has(r.id)&&r.ok);if(!rows.length||rows.length!==ids.size){drawTB();return}
+ const data=[tbMeta.header,...rows.map(r=>[(r.kind==='UI'?'UI':'UE')+'-'+r.module+'-'+r.title,'','','',tbMeta.author,'','待处理',levelsTB.get(r.id)||r.level,'测试环境','',r.desc,'','','',''])];
+ const csv='\uFEFF'+data.map(row=>row.map(v=>'"'+v.replaceAll('"','""')+'"').join(',')).join('\n')+'\n';
+ const a=txt('a','');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='TB-'+current.name+'-'+(rows.length===1?rows[0].id:rows.length+'条')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+manage.onclick=async()=>{
+ tbMeta=JSON.parse(dec.decode(await decrypt(key,Uint8Array.from(atob(tbConfig),c=>c.charCodeAt(0)),'tb-template-v1')));
+ $('tbInfo').textContent=current.name+'　·　创建者 '+tbMeta.author+'　·　待处理　·　测试环境';
+ tb.showModal();drawTB()
+};
+$('tbExit').onclick=()=>tb.close();$('tbRefresh').onclick=loadTeam;
+for(const id of ['tbSearch','tbKind','tbMode'])$(id).oninput=drawTB;
+$('tbSave').onclick=()=>exportTB(checkedTB);
