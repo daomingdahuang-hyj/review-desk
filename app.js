@@ -34,10 +34,24 @@ $('download').onclick=()=>download(current,reportHTML);
 function view(c,doc){
  recent.add(c.id);current=c;reportHTML=doc;$('title').textContent=c.name;$('home').hidden=document.querySelector('header').hidden=true;$('reader').hidden=false;
  $('topic').replaceChildren(...c.items.map(([id,title])=>new Option(id+' · '+title,id)));$('compose').reset();$('fallback').hidden=true;
- doc=doc.replace('</body>','<style>body{--green:#165dff;--ink:#1d2129;--line:#e5e6eb;background:#f2f3f5}#menu a.selected,#index a[aria-current]{background:#e8f3ff;color:#165dff}#bar .rv button,.rv button.primary,.tools button[aria-pressed=true]{background:#165dff;border-color:#165dff}article,.stats,.more,.rv.box{border-radius:4px}article:has(.case[open]){border-color:#94bfff}.inner .rv.box{background:#f7f8fa}</style></body>');
+ doc=doc.replace('<body ','<body class="embedded" ');
+ frame.onload=()=>{
+  const root=frame.contentDocument;
+  const toggle=root?.querySelector('#toggle'),summary=root?.querySelector('#bar .rv button');
+  if(!toggle||!summary)return;
+  const syncBar=()=>{
+   $('directory').textContent=toggle.getAttribute('aria-expanded')==='true'?'收起目录':'目录';
+   $('personal').textContent=summary.textContent.replace('评价汇总','个人评价');
+  };
+  $('directory').onclick=()=>toggle.click();
+  $('personal').onclick=()=>summary.click();
+  const observer=new MutationObserver(syncBar);
+  for(const el of [toggle,summary])observer.observe(el,{childList:true,subtree:true,attributes:true,characterData:true});
+  syncBar();
+ };
  frame.srcdoc=doc.replaceAll('<a href="https://','<a rel="noopener noreferrer" target="_blank" href="https://').replace('location.hash=a.hash','location.hash=a.hash').replace("if(location.hash!==a.hash)location.hash=a.hash","").replace("location.hash=id;document.getElementById(id)","document.getElementById(id)");window.scrollTo(0,0);
 }
-$('back').onclick=()=>{generation++;frame.removeAttribute('srcdoc');reportHTML='';current=null;teamRows=[];$('reader').hidden=true;$('home').hidden=document.querySelector('header').hidden=false;$('feed').replaceChildren();render()};
+$('back').onclick=()=>{generation++;frame.onload=$('directory').onclick=$('personal').onclick=null;frame.removeAttribute('srcdoc');reportHTML='';current=null;teamRows=[];$('reader').hidden=true;$('home').hidden=document.querySelector('header').hidden=false;$('feed').replaceChildren();render()};
 $('close').onclick=()=>$('panel').close();
 $('team').onclick=()=>{
  const doc=frame.contentDocument,active=current.items.map(([k])=>doc?.getElementById(k)).filter(n=>n&&n.getBoundingClientRect().bottom>64&&n.getBoundingClientRect().top<frame.clientHeight).sort((a,b)=>Number(!!b.querySelector('details[open]'))-Number(!!a.querySelector('details[open]')));

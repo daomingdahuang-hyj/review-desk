@@ -6,7 +6,7 @@
 <section class="box"><h1>走查报告 <small id="count"></small></h1>
 <form id="search"><label>关键词<input type="search" id="term" placeholder="项目名称、执行人或问题"></label><label>开始日期<input type="date" id="from"></label><label>结束日期<input type="date" id="to"></label><button type="reset">重置</button></form></section>
 <section id="cards"></section><p id="notice" role="status"></p><p class="hint">报告仅在当前页面解密。下载的 HTML 为明文，请仅在授权范围内保存和分享。</p></div></main><dialog id="guide"><div class="row"><h2>使用说明</h2><button onclick="this.closest('dialog').close()">关闭</button></div><h3>查看和下载</h3><p>按项目名称、执行人、问题或日期范围筛选。下载的报告可离线打开，不含个人评价和团队批注。</p><h3>如何参与评审</h3><p>打开报告，点右上角「团队评价」，选择问题并填写意见。登录 GitHub 确认创建 Issue 后，回到评价面板点刷新。</p><p>报告内「走查评价」仅保存在本浏览器，不自动共享。请勿在公开的 GitHub 页面填写明文评价。</p></dialog>
-<section id="reader" hidden><nav><button id="back">← 项目列表</button><b id="title"></b><button id="download">下载报告</button><button class="main" id="team">团队评价</button></nav>
+<section id="reader" hidden><nav><button id="back">← 项目列表</button><button id="directory">目录</button><b id="title"></b><button id="download">下载报告</button><button id="personal">个人评价</button><button class="main" id="team">团队评价</button></nav>
 <iframe id="report" title="走查报告" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads"></iframe></section>
 <dialog id="panel"><div class="row"><h2>团队评价</h2><button id="close">关闭 ×</button></div><p class="hint">报告内的个人评价只在本机保存。选择问题后在这里提交，团队可以用同一密码查看。</p>
 <label>问题<select id="topic"></select></label><div class="row"><button id="jump">查看问题 ↗</button><button id="refresh">刷新评价</button></div>
