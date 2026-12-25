@@ -38,7 +38,7 @@ function view(c,doc){
  frame.onload=()=>{
   const root=frame.contentDocument;
   const toggle=root?.querySelector('#toggle'),summary=root?.querySelector('#bar .rv button');
-  if(!toggle||!summary)return;
+  if(!toggle||!summary||!current)return;
   const syncBar=()=>{
    $('directory').textContent=toggle.getAttribute('aria-expanded')==='true'?'收起目录':'目录';
    $('personal').textContent=summary.textContent.replace('评价汇总','个人评价');
@@ -48,6 +48,7 @@ function view(c,doc){
   const observer=new MutationObserver(syncBar);
   for(const el of [toggle,summary])observer.observe(el,{childList:true,subtree:true,attributes:true,characterData:true});
   syncBar();
+  attachTeam(root);
  };
  frame.srcdoc=doc.replaceAll('<a href="https://','<a rel="noopener noreferrer" target="_blank" href="https://').replace('location.hash=a.hash','location.hash=a.hash').replace("if(location.hash!==a.hash)location.hash=a.hash","").replace("location.hash=id;document.getElementById(id)","document.getElementById(id)");window.scrollTo(0,0);
 }
@@ -55,31 +56,32 @@ $('back').onclick=()=>{generation++;frame.onload=$('directory').onclick=$('perso
 $('close').onclick=()=>$('panel').close();
 $('team').onclick=()=>{
  const doc=frame.contentDocument,active=current.items.map(([k])=>doc?.getElementById(k)).filter(n=>n&&n.getBoundingClientRect().bottom>64&&n.getBoundingClientRect().top<frame.clientHeight).sort((a,b)=>Number(!!b.querySelector('details[open]'))-Number(!!a.querySelector('details[open]')));
- if(active.length&&!$('comment').value&&!$('note').value)$('topic').value=active[0].id;
- $('panel').showModal();loadTeam()
+ if(active.length&&!$('comment').value&&!$('note').value&&$('fallback').hidden)$('topic').value=active[0].id;
+ if(!$('fallback').hidden)resetDraft();$('panel').showModal();loadTeam()
 };
 $('jump').onclick=()=>{const node=frame.contentDocument?.getElementById($('topic').value);if(!node)return;$('panel').close();if(typeof frame.contentWindow.locate==='function')frame.contentWindow.locate(node.id);else{for(let el=node;el;el=el.parentElement)if(el.matches('details'))el.open=true;node.scrollIntoView()}}
 function draw(){
  const rows=teamRows.filter(x=>x.topic===$('topic').value);
- $('status').textContent='本报告 '+teamRows.length+' 条团队评价，当前问题 '+rows.length+' 条。';$('feed').replaceChildren();
+ updateCounts();
+ $('status').textContent='本报告 '+teamRows.length+' 条团队记录 · '+countVotes(rows)+'（每人只计最后一票）';$('feed').replaceChildren();
  for(const x of rows){const card=txt('article','');card.append(txt('b',x.actor+' · '+x.vote),txt('div',new Date(x.date).toLocaleString(),'hint'));if(x.comment)card.append(txt('div','批注　'+x.comment));if(x.note)card.append(txt('div','备注　'+x.note));$('feed').append(card)}
 }
 async function loadTeam(){
- const serial=++generation,card=current,entries=[];$('status').textContent='正在读取 GitHub 评价…';$('feed').replaceChildren();
+ if(!current)return;lastSync=Date.now();const serial=++generation,card=current,entries=[];$('status').textContent='正在读取 GitHub 评价…';$('feed').replaceChildren();
  try{for(let page=1;;page++){
  const r=await fetch('https://api.github.com/repos/'+repo+'/issues?state=all&per_page=100&page='+page,{cache:'no-store',credentials:'omit'});if(!r.ok)throw Error();
  const rows=await r.json();if(serial!==generation)return;
  for(const issue of rows){
  const body=(issue.body||'').trim();if(issue.pull_request||!body.startsWith(prefix)||body.length>24000)continue;
  try{let b=Uint8Array.from(atob(body.slice(prefix.length)),s=>s.charCodeAt(0)),x=JSON.parse(dec.decode(await decrypt(key,b,'feedback-v1/'+card.id)));
- if(card.items.some(([id])=>id===x.topic)&&['通过','不通过','仅批注'].includes(x.vote)&&typeof x.comment==='string'&&typeof x.note==='string')entries.push({...x,actor:issue.user.login,date:issue.created_at})}catch{}
+ if(card.items.some(([id])=>id===x.topic)&&['通过','不通过','仅批注'].includes(x.vote)&&typeof x.comment==='string'&&typeof x.note==='string')entries.push({...x,actor:issue.user.login,uid:issue.user.id,seq:issue.number,date:issue.created_at})}catch{}
  }
  if(rows.length<100)break
  }
- if(serial===generation){teamRows=entries;draw()}
+ if(serial===generation){teamRows=entries.sort((a,b)=>b.seq-a.seq);draw()}
  }catch{if(serial===generation)$('status').textContent='无法读取团队评价。请检查 GitHub 网络或稍后刷新。'}
 }
-$('refresh').onclick=loadTeam;$('topic').onchange=()=>{$('fallback').hidden=true;draw()};
+$('refresh').onclick=loadTeam;$('topic').onchange=()=>{resetDraft();draw()};
 $('compose').oninput=()=>{$('fallback').hidden=true};
 $('compose').onsubmit=async e=>{
  e.preventDefault();const x={topic:$('topic').value,vote:$('vote').value,comment:$('comment').value.trim(),note:$('note').value.trim()};
@@ -98,3 +100,52 @@ function mode(value){
 }
 $('all').onclick=()=>mode(false);$('recent').onclick=()=>mode(true);$('all').classList.add('chosen');
 $('how').onclick=()=>$('guide').showModal()
+
+let lastSync=0;
+function countVotes(rows){
+ const people=new Map();
+ for(const x of rows)if(x.vote!=='仅批注'&&!people.has(x.uid))people.set(x.uid,x.vote);
+ const yes=[...people.values()].filter(v=>v==='通过').length;
+ return '通过 '+yes+' · 不通过 '+(people.size-yes)
+}
+function resetDraft(){
+ $('comment').value=$('note').value=$('cipher').value='';
+ $('fallback').hidden=true;$('vote').value='仅批注';
+}
+function updateCounts(){
+ const root=frame.contentDocument;
+ for(const b of root?.querySelectorAll('[data-team-id]')||[]){
+  const rows=teamRows.filter(x=>x.topic===b.dataset.teamId);
+  b.textContent=rows.length?'团队 · '+countVotes(rows)+' · 查看记录':'团队评价';
+ }
+}
+function attachTeam(root){
+ for(const [id] of current.items){
+  const ed=root.getElementById(id)?.querySelector('.rv.box');
+  if(!ed||ed.querySelector('[data-team-id]'))continue;
+  ed.querySelector('strong').textContent='个人评价';
+  const send=txt('button','同步到团队','primary'),log=txt('button','团队评价');
+  log.dataset.teamId=id;
+  ed.querySelector('.flex').append(send,log);
+  ed.append(txt('div','选择后保存在本机。同步时会带入评价和批注，个人备注不会上传。请在 GitHub 确认提交。','hint'));
+  function openRecord(sync){
+   if(($('comment').value||$('note').value)&&$('fallback').hidden&&($('topic').value!==id||sync)&&!confirm('替换尚未提交的团队评价草稿？'))return;
+   if(sync||$('topic').value!==id||!$('fallback').hidden)resetDraft();
+   $('topic').value=id;
+   if(sync){
+    const v=ed.querySelector('[aria-pressed="true"][data-v]')?.dataset.v;
+    $('vote').value=v==='通过'||v==='不通过'?v:'仅批注';
+    $('comment').value=ed.querySelector('[name=comment]').value;
+   }
+   $('panel').showModal();loadTeam()
+  }
+  send.onclick=()=>openRecord(true);log.onclick=()=>openRecord(false);
+ }
+ resetDraft();loadTeam()
+}
+function syncVisible(){
+ if(current&&!document.hidden&&Date.now()-lastSync>5000)loadTeam()
+}
+document.addEventListener('visibilitychange',syncVisible);
+window.addEventListener('focus',syncVisible);
+setInterval(()=>{if(Date.now()-lastSync>115000)syncVisible()},120000);
