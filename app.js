@@ -10,7 +10,7 @@ $('login').onsubmit=async e=>{
  try{
  const b=await file('catalog.bin'),raw=await crypto.subtle.importKey('raw',enc.encode($('secret').value.trim()),'PBKDF2',false,['deriveKey']);
  const k=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b.slice(0,16),iterations:600000},raw,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
- cards=JSON.parse(await unpack(k,b.slice(16),'directory-v1'));key=k;$('secret').value='';$('gate').hidden=true;$('home').hidden=false;$('lock').hidden=false;render()
+ cards=JSON.parse(await unpack(k,b.slice(16),'directory-v1'));key=k;$('secret').value='';$('gate').hidden=true;$('home').hidden=false;$('lock').hidden=false;render();openProof()
  }catch(err){$('error').textContent=err.name==='OperationError'?'密码不正确或文件已更新，请重试。':'目录加载失败。请检查网络，使用最新版浏览器通过网站访问。'}finally{button.disabled=false}
 }
 $('lock').onclick=()=>location.reload();
@@ -152,7 +152,7 @@ window.addEventListener('focus',syncVisible);
 setInterval(()=>{if(Date.now()-lastSync>115000)syncVisible()},120000);
 
 // TB export. The submitter and the template header are decrypted only after unlock.
-const tbConfig='OR+1SGhHHoXUpCcKy3XDKaj1sW8ckb5/75ah7p+tC+LUKJf57gzJT2RpgsvsHu3J9AhGFxOs4f/953Zq8dO3hNDyKH0/g2ov4M5SoTBKy1WAx1A6LXDAZvK0aFA3/SF5/vcWONfWqRxJ8BagtU4Q7hX4OCVhT9Rda9heNCXKPcy5GD5u8rnSrLDoja6l4jdXSvk/buJnRkwFeHZLjNIO73jzm6Vb5qSKCLj8sW8KgR2Qrlp+0IlxO8bnFfxe54CuEfSPVRaYLpVFoNxUz81cZyIIlQQE6MCIZ6l3s+67kYtkE7UFkMgsUgvNO3eNsmyIeslqw2UGE0BxBnnOAc1PvVlioCtw4zGjjGRQl5rznEZ5iCbVjWCg';
+const tbConfig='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';
 let tbMeta,tbReady=false,tbWait=false;
 const manage=txt('button','问题管理');
 $('download').before(manage);
@@ -161,7 +161,7 @@ tb.innerHTML=`<div class="row"><h2>问题管理</h2><button id="tbExit" style="m
 <p id="tbInfo"></p><p class="hint">个人或团队评价通过且无人反对的问题可下载。团队每个账号取最新一票。有分歧的条目单独列出。</p>
 <div class="tbTools"><input id="tbSearch" placeholder="搜索编号、标题" type="search" aria-label="搜索问题"><select id="tbKind" aria-label="维度"><option value="">全部维度</option><option>功能</option><option>交互</option><option>UI</option></select><select id="tbMode" aria-label="评价范围"><option>已通过</option><option>有分歧</option><option>未通过或未评价</option></select><button id="tbRefresh">刷新评价</button></div>
 <p role="status" id="tbMsg"></p><div class="tbTable"><table><thead><tr><th><input aria-label="全选筛选结果" id="tbAll" type="checkbox"></th><th>问题</th><th>维度</th><th>评价来源</th><th>严重程度</th><th>操作</th></tr></thead><tbody id="tbList"></tbody></table></div>
-<div class="tbTools"><span id="tbTotal"></span><button class="main" id="tbSave">下载选中 CSV</button></div>`;
+<div class="tbTools"><span id="tbTotal"></span><button id="tbSave">下载 CSV</button><button class="main" id="tbZip">含图下载 ZIP</button></div>`;
 document.body.append(tb);
 const tbStyle=txt('style',`
 #tb{width:min(1040px,96vw);max-width:96vw;max-height:92dvh;padding:22px;overflow:auto;color:#1d2129}
@@ -187,8 +187,10 @@ function tbRows(){
   if(['通过','不通过'].includes(personal)){votes.push(personal);sources.unshift('本机 · '+personal)}
   const mode=votes.includes('通过')?(votes.includes('不通过')?'有分歧':'已通过'):'未通过或未评价';
   const kind=n.dataset.kind,low=!!n.closest('#low'),module=current.name.replace(/^P\d+\s*/i,'');
-  const desc=['前置条件：进入'+module+'（测试环境）','操作步骤：'+vals[0],'实际结果：'+vals[1],'期望结果：'+vals[2],'走查编号：'+id+' · '+kind].join('\n');
-  return [{id,title,kind,module,desc,mode,sources:sources.join('\n')||'未评价',level:levelsTB.get(id)||(low?'轻微':'一般'),ok:mode==='已通过'&&vals.length>=3&&tbReady}]
+  const brief=tbMeta.copy[current.id]?.[id];
+  const desc=brief?'实际：'+brief[1]+'\n预期：'+brief[2]+'\n截图：'+proofURL+brief[3]:'实际：'+vals[0]+vals[1]+'\n预期：'+vals[2];
+  title=brief?.[0]||title;
+  return [{id,node:n,title,kind,module,desc,mode,sources:sources.join('\n')||'未评价',level:levelsTB.get(id)||(low?'轻微':'一般'),ok:mode==='已通过'&&vals.length>=3&&tbReady}]
  })
 }
 function tbFilter(rows){const q=$('tbSearch').value.trim().toLowerCase();return rows.filter(r=>r.mode===$('tbMode').value&&(!$('tbKind').value||r.kind===$('tbKind').value)&&(r.id+r.title).toLowerCase().includes(q))}
@@ -204,20 +206,26 @@ function drawTB(){
   const box=txt('input','');box.type='checkbox';box.checked=checkedTB.has(r.id);box.disabled=!r.ok;box.setAttribute('aria-label',r.id);box.onchange=()=>{box.checked?checkedTB.add(r.id):checkedTB.delete(r.id);totals()};cell(box);
   const detail=txt('details','');detail.append(txt('summary',r.id+'　'+r.title),txt('p',r.desc));cell(detail);cell(r.kind);cell(r.sources);
   const level=txt('select','');level.setAttribute('aria-label',r.id+' 严重程度');for(const s of ['轻微','一般','严重','致命'])level.add(new Option(s,s));level.value=r.level;level.onchange=()=>levelsTB.set(r.id,level.value);cell(level);
-  const dl=txt('button','下载');dl.disabled=!r.ok;dl.onclick=()=>exportTB(new Set([r.id]));cell(dl);list.append(tr)
+  const dl=txt('button','下载');dl.disabled=!r.ok;dl.onclick=()=>exportTB(new Set([r.id]));const actions=txt('div','');const zip=txt('button','含图');zip.disabled=!r.ok;zip.onclick=()=>exportTB(new Set([r.id]),true);actions.append(dl,zip);cell(actions);list.append(tr)
  }
  function totals(){
   const n=eligible.filter(r=>checkedTB.has(r.id)).length;
   $('tbAll').checked=n>0&&n===eligible.length;$('tbAll').indeterminate=n>0&&n<eligible.length;$('tbAll').disabled=!eligible.length;
-  $('tbTotal').textContent='已选 '+checkedTB.size+' 条（含其他筛选项）';$('tbSave').disabled=!checkedTB.size||!tbReady
+  $('tbTotal').textContent='已选 '+checkedTB.size+' 条（含其他筛选项）';$('tbZip').disabled=$('tbSave').disabled=!checkedTB.size||!tbReady
  }
  $('tbAll').onchange=()=>{for(const r of eligible)$('tbAll').checked?checkedTB.add(r.id):checkedTB.delete(r.id);drawTB()};totals()
 }
-function exportTB(ids){
+function exportTB(ids,zip=false){
  const rows=tbRows().filter(r=>ids.has(r.id)&&r.ok);if(!rows.length||rows.length!==ids.size){drawTB();return}
  const data=[tbMeta.header,...rows.map(r=>[(r.kind==='UI'?'UI':'UE')+'-'+r.module+'-'+r.title,'','','',tbMeta.author,'','待处理',levelsTB.get(r.id)||r.level,'测试环境','',r.desc,'','','',''])];
  const csv='\uFEFF'+data.map(row=>row.map(v=>'"'+v.replaceAll('"','""')+'"').join(',')).join('\n')+'\n';
- const a=txt('a','');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='TB-'+current.name+'-'+(rows.length===1?rows[0].id:rows.length+'条')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ const name=rows.length===1?data[1][0]:rows[0].module+'-'+rows.length+'条';
+ const files=[['问题清单.csv',enc.encode(csv)]];
+ if(zip)rows.forEach((r,i)=>pictures(r.node).forEach(([label,img],j)=>{
+  const [meta,raw]=img.src.split(',');
+  files.push([data[i+1][0]+'/'+label+(j+1)+(meta.includes('png')?'.png':'.jpg'),Uint8Array.from(atob(raw),x=>x.charCodeAt(0))])
+ }));
+ const a=txt('a','');a.href=URL.createObjectURL(zip?zipFiles(files):new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=name+(zip?'-含截图.zip':'.csv');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
 manage.onclick=async()=>{
  tbMeta=JSON.parse(dec.decode(await decrypt(key,Uint8Array.from(atob(tbConfig),c=>c.charCodeAt(0)),'tb-template-v1')));
@@ -227,3 +235,48 @@ manage.onclick=async()=>{
 $('tbExit').onclick=()=>tb.close();$('tbRefresh').onclick=loadTeam;
 for(const id of ['tbSearch','tbKind','tbMode'])$(id).oninput=drawTB;
 $('tbSave').onclick=()=>exportTB(checkedTB);
+$('tbZip').onclick=()=>exportTB(checkedTB,true);
+const proofURL='https://daomingdahuang-hyj.github.io/review-desk/#proof=';
+function pictures(n){
+ return [...n.querySelectorAll('figure')].map(f=>[f.querySelector('figcaption')?.textContent.includes('UI 设计')?'设计稿':'测试截图',f.querySelector('img')]).filter(([,img])=>img?.src.startsWith('data:image/'))
+}
+async function openProof(){
+ const token=location.hash.slice(7);
+ if(!key||!/^#proof=[a-f0-9]{14}$/.test(location.hash))return;
+ try{
+ const meta=JSON.parse(dec.decode(await decrypt(key,Uint8Array.from(atob(tbConfig),c=>c.charCodeAt(0)),'tb-template-v1')));
+ for(const c of cards){
+ const entry=Object.entries(meta.copy[c.id]||{}).find(([,v])=>v[3]===token);
+ if(!entry)continue;
+ const doc=new DOMParser().parseFromString(await unpack(key,await file(c.f),c.id),'text/html');
+ const gallery=txt('dialog',''),close=txt('button','关闭'),head=txt('div','','row');
+ gallery.style.cssText='width:min(1280px,96vw);max-width:96vw;max-height:94vh;padding:16px;overflow:auto';
+ head.style.cssText='position:sticky;top:0;background:white;justify-content:space-between;padding:6px 0';
+ head.append(txt('b',entry[1][0]),close);gallery.append(head,txt('p','实际：'+entry[1][1]),txt('p','预期：'+entry[1][2]));
+ const pics=pictures(doc.getElementById(entry[0])).sort(([a],[b])=>Number(a==='设计稿')-Number(b==='设计稿'));
+ if(!pics.length)throw Error();
+ for(const [label,img] of pics){
+ const big=txt('img','');big.src=img.src;big.alt=label;big.style.cssText='width:100%;display:block;cursor:zoom-in;margin:8px 0 20px';
+ big.onclick=()=>{big.style.width=big.style.width==='100%'?'auto':'100%'};gallery.append(txt('b',label),big)
+ }
+ close.onclick=()=>gallery.close();gallery.onclose=()=>{gallery.remove();history.replaceState(null,'',location.pathname+location.search)};
+ document.body.append(gallery);gallery.showModal();return
+ }
+ throw Error()
+ }catch{$('notice').textContent='截图未能加载，请刷新重试。'}
+}
+window.addEventListener('hashchange',openProof);
+function zipFiles(files){
+ const table=Uint32Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=(i>>>1)^((i&1)?0xedb88320:0);return i});
+ const u16=n=>[n&255,n>>>8&255],u32=n=>[...u16(n),...u16(n>>>16)];
+ const parts=[],dir=[];let pos=0,size=0;
+ for(const [path,data] of files){
+  const name=enc.encode(path);let crc=-1;
+  for(const b of data)crc=(crc>>>8)^table[(crc^b)&255];
+  const h=[20,0,0,8,0,0,0,0,33,0,...u32(~crc),...u32(data.length),...u32(data.length),...u16(name.length),0,0];
+  const local=new Uint8Array([80,75,3,4,...h,...name]);
+  const central=new Uint8Array([80,75,1,2,20,0,...h,...Array(10).fill(0),...u32(pos),...name]);
+  parts.push(local,data);dir.push(central);pos+=local.length+data.length;size+=central.length
+ }
+ return new Blob([...parts,...dir,new Uint8Array([80,75,5,6,0,0,0,0,...u16(files.length),...u16(files.length),...u32(size),...u32(pos),0,0])],{type:'application/zip'})
+}
