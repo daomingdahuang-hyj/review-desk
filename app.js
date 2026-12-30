@@ -14,6 +14,12 @@ $('login').onsubmit=async e=>{
  }catch(err){$('error').textContent=err.name==='OperationError'?'密码不正确或文件已更新，请重试。':'目录加载失败。请检查网络，使用最新版浏览器通过网站访问。'}finally{button.disabled=false}
 }
 $('lock').onclick=()=>location.reload();
+// Shuffle once per visit. Filtered cards keep their original palette.
+const prototypeHues=[257,20,197,338,152,222,43,285,174,5,108,314];
+for(let i=prototypeHues.length-1;i>0;i--){
+ const j=Math.floor(Math.random()*(i+1));
+ [prototypeHues[i],prototypeHues[j]]=[prototypeHues[j],prototypeHues[i]];
+}
 function render(){
  const term=$('term').value.trim().toLowerCase(),a=$('from').value,b=$('to').value;
  const isCase=section==='cases';
@@ -28,10 +34,17 @@ function render(){
  cover.innerHTML='<svg viewBox="0 0 180 120" aria-hidden="true"><defs><linearGradient id="'+gradient+'" x2="0" y2="1"><stop stop-color="#78b2ff"/><stop offset="1" stop-color="#165dff"/></linearGradient></defs><g transform="rotate(12 108 65)"><rect x="67" y="17" width="82" height="92" rx="8" fill="#a0c5ff"/></g><g transform="rotate(-9 80 55)"><rect x="38" y="9" width="89" height="98" rx="8" fill="#fff" stroke="#bad7ff"/><rect x="50" y="24" width="29" height="6" rx="3" fill="#76a9fb"/><path d="M51 42h61M51 53h47" stroke="#deebff" stroke-width="4"/><path d="M55 91V72m14 19V64m14 27V77" stroke="#5899ff" stroke-width="8"/></g><circle cx="122" cy="81" r="26" fill="url(#'+gradient+')"/><path d="M110 80l9 9 16-18" stroke="white" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
  if(c.prototype){
   tile.classList.add('prototype');
+  const hue=prototypeHues[examples.indexOf(c)%prototypeHues.length];
+  const tint=(s,l)=>'hsl('+hue+', '+s+'%, '+l+'%)';
+  cover.style.background='linear-gradient(115deg,'+tint(85,96)+','+tint(78,90)+' 68%,'+tint(72,81)+')';
+  cover.style.color=tint(65,39);
+  cover.style.setProperty('--badge-ink',tint(72,26));
+  cover.style.setProperty('--line',tint(61,64));
+  cover.style.setProperty('--wash',tint(71,92));
   open.textContent='查看原型 →';
-  cover.innerHTML='<svg viewBox="0 0 180 120" aria-hidden="true"><g transform="rotate(-7 90 60)"><rect x="38" y="17" width="112" height="85" rx="9" fill="#fff" stroke="#9dded9"/><path d="M39 36h110" stroke="#c7ece9"/><path d="M50 27h1m7 0h1m7 0h1" stroke="#52bcb2" stroke-width="4" stroke-linecap="round"/><rect x="48" y="46" width="22" height="45" rx="3" fill="#def5f3"/><path d="M81 52h49M81 64h35M81 76h23" stroke="#84d8cf" stroke-width="5" stroke-linecap="round"/></g><path d="M109 61l45 18-17 6 10 18-10 6-11-19-11 13z" fill="#009688" stroke="white" stroke-width="3" stroke-linejoin="round"/></svg>';
+  cover.innerHTML='<svg viewBox="0 0 180 120" aria-hidden="true"><g transform="rotate(-7 90 60)"><rect x="38" y="17" width="112" height="85" rx="9" fill="#fff" stroke="var(--line)"/><path d="M39 36h110" stroke="var(--wash)"/><path d="M50 27h1m7 0h1m7 0h1" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><rect x="48" y="46" width="22" height="45" rx="3" fill="var(--wash)"/><path d="M81 52h49M81 64h35M81 76h23" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/></g><path d="M109 61l45 18-17 6 10 18-10 6-11-19-11 13z" fill="currentColor" stroke="white" stroke-width="3" stroke-linejoin="round"/></svg>';
  }
- cover.prepend(txt('span',c.tag,'badge'));top.replaceChildren(txt('span',(c.prototype?'设计师　':'执行人　')+c.by),txt('time',c.date));tile.append(cover,txt('h2',c.name),top,foot);
+ const badge=txt('span',c.tag,'badge');if(c.prototype)badge.style.color='var(--badge-ink)';cover.prepend(badge);top.replaceChildren(txt('span',(c.prototype?'设计师　':'执行人　')+c.by),txt('time',c.date));tile.append(cover,txt('h2',c.name),top,foot);
  tile.onclick=async e=>{if(tile.dataset.busy)return;tile.dataset.busy='yes';const save=e.target===dl;open.disabled=dl.disabled=true;$('notice').textContent='正在加载…';
  try{let doc=await unpack(key,await file(c.f),c.id);$('notice').textContent='';if(save)download(c,doc);else if(tile.isConnected)view(c,doc)}catch{$('notice').textContent='内容加载失败，请刷新后重试。'}finally{delete tile.dataset.busy;open.disabled=dl.disabled=false}}
  container.append(tile)
