@@ -40,6 +40,29 @@ function render(){
 $('search').oninput=render;$('search').onreset=()=>requestAnimationFrame(render);$('search').onsubmit=e=>e.preventDefault();
 function download(c,html){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));a.download=c.name+'-'+c.date+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 $('download').onclick=()=>download(current,reportHTML);
+const reader=$('reader');
+function showTools(open){
+ $('tools').hidden=!open;
+ $('reveal').hidden=open;
+ $('reveal').setAttribute('aria-expanded',String(open));
+}
+function syncScreen(){
+ $('fullscreen').textContent=document.fullscreenElement===reader?'退出全屏':'全屏';
+}
+$('reveal').onclick=()=>{showTools(true);$('back').focus()};
+$('collapse').onclick=()=>{showTools(false);$('reveal').focus()};
+$('tools').onkeydown=e=>{
+ if(current?.prototype&&e.key==='Escape')$('collapse').click();
+};
+document.addEventListener('fullscreenchange',syncScreen);
+$('fullscreen').onclick=async()=>{
+ try{
+  if(document.fullscreenElement===reader)await document.exitFullscreen();
+  else await reader.requestFullscreen();
+  showTools(false);
+  $('reveal').focus();
+ }catch{$('fullscreen').textContent='全屏不可用'}
+};
 function view(c,doc){
  tbReady=false;checkedTB.clear();$('tbSearch').value=$('tbKind').value='';$('tbMode').selectedIndex=0;manage.disabled=true;
  current=c;reportHTML=doc;$('title').textContent=c.name;$('home').hidden=document.querySelector('header').hidden=true;$('reader').hidden=false;
@@ -49,7 +72,17 @@ function view(c,doc){
  $('back').textContent='← '+$('where').textContent;
  $('download').textContent=demo?'下载 HTML':'下载报告';
  frame.title=demo?c.name+'可交互原型':'走查报告';
- if(demo){frame.onload=null;frame.srcdoc=doc;return}
+ $('collapse').hidden=!demo;
+ $('fullscreen').hidden=!demo||!document.fullscreenEnabled;
+ syncScreen();
+ showTools(!demo);
+ if(demo){
+  frame.onload=()=>frame.contentDocument?.addEventListener('pointerdown',()=>{
+   if(current===c&&!$('tools').hidden)showTools(false);
+  },true);
+  frame.srcdoc=doc;
+  return
+ }
  $('topic').replaceChildren(...c.items.map(([id,title])=>new Option(id+' · '+title,id)));$('compose').reset();$('fallback').hidden=true;
  doc=doc.replace('<body ','<body class="embedded" ');
  frame.onload=()=>{
@@ -69,7 +102,7 @@ function view(c,doc){
  };
  frame.srcdoc=doc.replaceAll('<a href="https://','<a rel="noopener noreferrer" target="_blank" href="https://').replace('location.hash=a.hash','location.hash=a.hash').replace("if(location.hash!==a.hash)location.hash=a.hash","").replace("location.hash=id;document.getElementById(id)","document.getElementById(id)");window.scrollTo(0,0);
 }
-$('back').onclick=()=>{generation++;frame.onload=$('directory').onclick=$('personal').onclick=null;frame.removeAttribute('srcdoc');reportHTML='';current=null;teamRows=[];$('reader').hidden=true;$('home').hidden=document.querySelector('header').hidden=false;$('feed').replaceChildren();render()};
+$('back').onclick=()=>{if(document.fullscreenElement===reader)document.exitFullscreen().catch(()=>{});generation++;frame.onload=$('directory').onclick=$('personal').onclick=null;frame.removeAttribute('srcdoc');reportHTML='';current=null;teamRows=[];$('reader').hidden=true;$('home').hidden=document.querySelector('header').hidden=false;$('feed').replaceChildren();render()};
 $('close').onclick=()=>$('panel').close();
 $('team').onclick=()=>{
  const doc=frame.contentDocument,active=current.items.map(([k])=>doc?.getElementById(k)).filter(n=>n&&n.getBoundingClientRect().bottom>64&&n.getBoundingClientRect().top<frame.clientHeight).sort((a,b)=>Number(!!b.querySelector('details[open]'))-Number(!!a.querySelector('details[open]')));

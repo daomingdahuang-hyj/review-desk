@@ -46,9 +46,14 @@ nav{background:#fff;border-bottom:1px solid var(--line);color:var(--dark)}nav bu
 .card.retest:hover,.card.retest:focus-within{border-color:#bb99ff;box-shadow:0 5px 14px #693ab619}
 .prototype .cover{background:linear-gradient(115deg,#e7faf8,#cef3ee 68%,#a7e7df)}
 .prototype .cover .badge{color:#00796e}
-#reader.demo nav{height:60px;flex-wrap:nowrap}
+#reader.demo{position:fixed;inset:0;width:100%;height:100%;background:white;z-index:100}
+#reader.demo nav{position:absolute;inset:0 0 auto;z-index:2;height:52px;display:flex;flex-wrap:nowrap;box-shadow:0 4px 14px #152e5612}
+#reader.demo nav button{width:auto}
+#reader.demo #reveal{position:absolute;z-index:2;left:50%;transform:translateX(-50%);top:0;display:grid;place-items:center;width:52px;height:20px;padding:0;background:#fffffff2;color:#65728a;border:1px solid #dce3ee;border-top:none;border-radius:0 0 10px 10px;box-shadow:0 2px 6px #15305c14}
+#reader.demo #reveal:hover,#reader.demo #reveal:focus-visible{color:#165dff;background:#e8f3ff;height:28px}
+@media(pointer:coarse){#reader.demo #reveal{height:30px}}
 #reader.demo #download{margin:0 0 0 auto}
-#reader.demo iframe{height:calc(100dvh - 60px)}
+#reader.demo iframe{height:100%;width:100%}
 @media(max-width:700px){aside{overflow-x:auto}aside button{min-width:max-content;font-size:13px}}
 @media(max-width:400px){aside button svg,header .mono{display:none}}
 #building{display:grid;place-items:center;min-height:calc(100dvh - 200px);color:#86909c;font-size:18px}
