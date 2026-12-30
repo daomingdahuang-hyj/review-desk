@@ -44,3 +44,14 @@ nav{background:#fff;border-bottom:1px solid var(--line);color:var(--dark)}nav bu
 .card.retest .badge{color:#622dc4;background:#ffffffdb}
 .card.retest .cover svg{filter:hue-rotate(43deg) drop-shadow(0 7px 7px #723bd522)}
 .card.retest:hover,.card.retest:focus-within{border-color:#bb99ff;box-shadow:0 5px 14px #693ab619}
+.prototype .cover{background:linear-gradient(115deg,#e7faf8,#cef3ee 68%,#a7e7df)}
+.prototype .cover .badge{color:#00796e}
+#reader.demo nav{height:60px;flex-wrap:nowrap}
+#reader.demo #download{margin:0 0 0 auto}
+#reader.demo iframe{height:calc(100dvh - 60px)}
+@media(max-width:700px){aside{overflow-x:auto}aside button{min-width:max-content;font-size:13px}}
+@media(max-width:400px){aside button svg,header .mono{display:none}}
+#building{display:grid;place-items:center;min-height:calc(100dvh - 200px);color:#86909c;font-size:18px}
+header #how{margin-left:auto;background:transparent;color:#4e5969}
+header #lock{margin-left:0}
+@media(max-width:520px){header>div{padding:0 10px;gap:6px;font-size:15px}header button{padding:5px;font-size:12px}header svg{width:25px}}

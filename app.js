@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id),enc=new TextEncoder(),dec=new TextDecoder(),repo='daomingdahuang-hyj/review-desk',prefix='RD1.',container=$('cards'),frame=$('report');
-let recentOnly=false;const recent=new Set();let key,cards=[],current,reportHTML='',teamRows=[],generation=0;
+let section='all',examples=[];let key,cards=[],current,reportHTML='',teamRows=[],generation=0;
 const txt=(tag,value,cls='')=>{let e=document.createElement(tag);e.className=cls;e.textContent=value;return e};
 async function file(name){const r=await fetch('./'+name,{cache:'no-store'});if(!r.ok)throw Error('network');return new Uint8Array(await r.arrayBuffer())}
 function decrypt(k,bytes,tag){return crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12),additionalData:enc.encode(tag)},k,bytes.slice(12))}
@@ -10,23 +10,30 @@ $('login').onsubmit=async e=>{
  try{
  const b=await file('catalog.bin'),raw=await crypto.subtle.importKey('raw',enc.encode($('secret').value.trim()),'PBKDF2',false,['deriveKey']);
  const k=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b.slice(0,16),iterations:600000},raw,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
- cards=JSON.parse(await unpack(k,b.slice(16),'directory-v1'));key=k;$('secret').value='';$('gate').hidden=true;$('home').hidden=false;$('lock').hidden=false;render();openProof()
+ cards=JSON.parse(await unpack(k,b.slice(16),'directory-v1'));key=k;$('secret').value='';$('gate').hidden=true;$('home').hidden=false;$('how').hidden=$('lock').hidden=false;mode(location.hash==='#cases'?'cases':location.hash==='#news'?'news':'all');openProof()
  }catch(err){$('error').textContent=err.name==='OperationError'?'密码不正确或文件已更新，请重试。':'目录加载失败。请检查网络，使用最新版浏览器通过网站访问。'}finally{button.disabled=false}
 }
 $('lock').onclick=()=>location.reload();
 function render(){
  const term=$('term').value.trim().toLowerCase(),a=$('from').value,b=$('to').value;
- const list=cards.filter(c=>(!recentOnly||recent.has(c.id))&&(!a||c.date>=a)&&(!b||c.date<=b)&&[c.name,c.by,c.tag,...c.items.flat()].join(' ').toLowerCase().replaceAll('模版','模板').includes(term.replaceAll('模版','模板'))).sort((x,y)=>y.date.localeCompare(x.date));
- $('count').textContent=list.length+' 个项目';container.replaceChildren();$('notice').textContent=a&&b&&a>b?'开始日期不能晚于结束日期。':list.length?'':recentOnly&&!recent.size?'本次解锁后还没有查看报告。':'没有匹配的报告，请调整关键词或日期。';
+ const isCase=section==='cases';
+ const source=isCase?examples:cards;
+ const list=source.filter(c=>(!a||c.date>=a)&&(!b||c.date<=b)&&[c.name,c.by,c.tag,...c.items.flat()].join(' ').toLowerCase().replaceAll('模版','模板').includes(term.replaceAll('模版','模板'))).sort((x,y)=>y.date.localeCompare(x.date));
+ $('count').textContent=list.length+(isCase?' 个原型':' 份报告');container.replaceChildren();$('notice').textContent=a&&b&&a>b?'开始日期不能晚于结束日期。':list.length?'':'没有匹配的内容，请调整关键词或日期。';
  for(const [position,c] of list.entries()){
  const tile=txt('article','','card'),top=txt('div','','row'),foot=txt('div','','row'),open=txt('button','查看报告 →','main'),dl=txt('button','下载 HTML');
  top.append(txt('span',c.tag,'badge'),txt('time',c.date));foot.append(open,dl);const cover=txt('div','','cover');
  if(/复验|复查|复测/.test(c.tag || c.name)) tile.classList.add('retest');
  const gradient='report-gradient-'+position;
  cover.innerHTML='<svg viewBox="0 0 180 120" aria-hidden="true"><defs><linearGradient id="'+gradient+'" x2="0" y2="1"><stop stop-color="#78b2ff"/><stop offset="1" stop-color="#165dff"/></linearGradient></defs><g transform="rotate(12 108 65)"><rect x="67" y="17" width="82" height="92" rx="8" fill="#a0c5ff"/></g><g transform="rotate(-9 80 55)"><rect x="38" y="9" width="89" height="98" rx="8" fill="#fff" stroke="#bad7ff"/><rect x="50" y="24" width="29" height="6" rx="3" fill="#76a9fb"/><path d="M51 42h61M51 53h47" stroke="#deebff" stroke-width="4"/><path d="M55 91V72m14 19V64m14 27V77" stroke="#5899ff" stroke-width="8"/></g><circle cx="122" cy="81" r="26" fill="url(#'+gradient+')"/><path d="M110 80l9 9 16-18" stroke="white" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
- cover.prepend(txt('span',c.tag,'badge'));top.replaceChildren(txt('span','执行人　'+c.by),txt('time',c.date));tile.append(cover,txt('h2',c.name),top,foot);
- tile.onclick=async e=>{if(tile.dataset.busy)return;tile.dataset.busy='yes';const save=e.target===dl;open.disabled=dl.disabled=true;$('notice').textContent='正在解密报告…';
- try{let doc=await unpack(key,await file(c.f),c.id);$('notice').textContent='';if(save)download(c,doc);else view(c,doc)}catch{$('notice').textContent='报告加载失败，请刷新后重试。'}finally{delete tile.dataset.busy;open.disabled=dl.disabled=false}}
+ if(c.prototype){
+  tile.classList.add('prototype');
+  open.textContent='查看原型 →';
+  cover.innerHTML='<svg viewBox="0 0 180 120" aria-hidden="true"><g transform="rotate(-7 90 60)"><rect x="38" y="17" width="112" height="85" rx="9" fill="#fff" stroke="#9dded9"/><path d="M39 36h110" stroke="#c7ece9"/><path d="M50 27h1m7 0h1m7 0h1" stroke="#52bcb2" stroke-width="4" stroke-linecap="round"/><rect x="48" y="46" width="22" height="45" rx="3" fill="#def5f3"/><path d="M81 52h49M81 64h35M81 76h23" stroke="#84d8cf" stroke-width="5" stroke-linecap="round"/></g><path d="M109 61l45 18-17 6 10 18-10 6-11-19-11 13z" fill="#009688" stroke="white" stroke-width="3" stroke-linejoin="round"/></svg>';
+ }
+ cover.prepend(txt('span',c.tag,'badge'));top.replaceChildren(txt('span',(c.prototype?'设计师　':'执行人　')+c.by),txt('time',c.date));tile.append(cover,txt('h2',c.name),top,foot);
+ tile.onclick=async e=>{if(tile.dataset.busy)return;tile.dataset.busy='yes';const save=e.target===dl;open.disabled=dl.disabled=true;$('notice').textContent='正在加载…';
+ try{let doc=await unpack(key,await file(c.f),c.id);$('notice').textContent='';if(save)download(c,doc);else if(tile.isConnected)view(c,doc)}catch{$('notice').textContent='内容加载失败，请刷新后重试。'}finally{delete tile.dataset.busy;open.disabled=dl.disabled=false}}
  container.append(tile)
  }
 }
@@ -35,7 +42,14 @@ function download(c,html){let a=document.createElement('a');a.href=URL.createObj
 $('download').onclick=()=>download(current,reportHTML);
 function view(c,doc){
  tbReady=false;checkedTB.clear();$('tbSearch').value=$('tbKind').value='';$('tbMode').selectedIndex=0;manage.disabled=true;
- recent.add(c.id);current=c;reportHTML=doc;$('title').textContent=c.name;$('home').hidden=document.querySelector('header').hidden=true;$('reader').hidden=false;
+ current=c;reportHTML=doc;$('title').textContent=c.name;$('home').hidden=document.querySelector('header').hidden=true;$('reader').hidden=false;
+ const demo=!!c.prototype;
+ for(const el of [manage,$('directory'),$('personal'),$('team')])el.hidden=demo;
+ $('reader').classList.toggle('demo',demo);
+ $('back').textContent='← '+$('where').textContent;
+ $('download').textContent=demo?'下载 HTML':'下载报告';
+ frame.title=demo?c.name+'可交互原型':'走查报告';
+ if(demo){frame.onload=null;frame.srcdoc=doc;return}
  $('topic').replaceChildren(...c.items.map(([id,title])=>new Option(id+' · '+title,id)));$('compose').reset();$('fallback').hidden=true;
  doc=doc.replace('<body ','<body class="embedded" ');
  frame.onload=()=>{
@@ -96,12 +110,28 @@ $('compose').onsubmit=async e=>{
  else{$('fallback').querySelector('p').textContent='请复制以下密文并粘贴到 GitHub 的 Issue 正文。';$('cipher').select()}
 }
 
-function mode(value){
- recentOnly=value;
- $('all').classList.toggle('chosen',!value);$('recent').classList.toggle('chosen',value);
- $('where').textContent=value?'最近查看':'全部项目';$('search').reset();render()
+async function mode(value){
+ section=value;
+ $('library').hidden=value==='news';$('building').hidden=value!=='news';
+ for(const id of ['all','cases','news']){
+  $(id).classList.toggle('chosen',id===value);
+  if(id===value)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');
+ }
+ $('sectionTitle').textContent=$('where').textContent=$(value).textContent;
+ if(value==='news')return;
+ $('term').placeholder=value==='cases'?'原型名称、设计师或类型':'项目名称、执行人或问题';
+ $('search').reset();
+ if(value==='cases'&&!examples.length){
+  container.replaceChildren();$('count').textContent='';$('notice').textContent='正在加载…';
+  try{examples=JSON.parse(await unpack(key,await file('cases.bin'),'cases-v1'))}
+  catch{if(section===value){render();$('notice').textContent='原型目录加载失败，请重新点击可交互原型。'}return}
+ }
+ if(section===value)render()
 }
-$('all').onclick=()=>mode(false);$('recent').onclick=()=>mode(true);$('all').classList.add('chosen');
+for(const id of ['all','cases','news'])$(id).onclick=()=>{
+ history.replaceState(null,'',location.pathname+location.search+(id==='all'?'':'#'+id));
+ mode(id)
+};
 $('how').onclick=()=>$('guide').showModal()
 
 let lastSync=0;
